@@ -1,12 +1,16 @@
-// Package card 把签到结果和日历渲染成图片。
+// Package card 把签到结果和日历渲染成图片，并提供没有渲染服务时使用的文字版。
+//
+// 字段都是已经排好格式的展示内容，奖励怎么算由调用方决定。
 package card
 
 import (
 	"context"
 	"embed"
 	"encoding/base64"
+	"fmt"
 	"html/template"
 	"net/http"
+	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk/render"
 )
@@ -16,25 +20,25 @@ var pages embed.FS
 
 var templates = template.Must(template.ParseFS(pages, "*.html"))
 
-// Card 是签到卡的内容，图片为空时使用占位样式。
+// Card 是签到卡的内容。
 type Card struct {
 	Theme              Theme
 	Title, Date        string
-	Badge              string
-	Name, UserTitle    string
-	Avatar             []byte
-	Event, Greeting    string
-	Note, Signature    string
+	Badge              string // 角标，展示第二件值得纪念的事。
+	Name, UserTitle    string // UserTitle 是佩戴的称号。
+	Avatar             []byte // 为空时显示昵称首字。
+	Event, Greeting    string // Event 是当天最值得纪念的事。
+	Note, Signature    string // Signature 是机器人署名。
 	Coins, Balance     string // Coins 为空时隐藏所有金币信息。
 	Fortune            string // 隐藏金币时填补空位。
 	BestStreak         int64
-	Affection, Boost   string
+	Affection, Boost   string // 本次获得的好感度和加持倍数。
 	Streak, Total      int64
-	Value, Level, Next string
-	Progress           int64
-	Milestone          string
-	Artwork            []byte
-	Credit             string
+	Value, Level, Next string // 当前好感度、关系和到下一档的差距。
+	Progress           int64  // 当前关系内的进度，0 到 100。
+	Milestone          string // 下一个成就。
+	Artwork            []byte // 背景，为空时画框显示主题占位文字。
+	Credit             string // 背景作品的署名。
 }
 
 // Initial 返回没有头像时显示的昵称首字。
@@ -45,44 +49,43 @@ func (c Card) Initial() string {
 	return "?"
 }
 
-// Calendar 是一个月的签到日历。
-type Calendar struct {
-	Month, AsOf string
-	Checked     int
-	Coins       string // 为空时隐藏金币。
-	Weeks       [][]Day
-	Background  []byte
-	Credit      string
-}
-
-// Day 是日历中的一格，Number 为 0 表示不属于本月。
-type Day struct {
-	Number int
-	State  string // checked、missed 或 future。
-	Today  bool
-	Coins  string
-}
-
-// Image 把图片内容编码为 data URI，供模板直接引用。
-func Image(data []byte) template.URL {
+// imageURL 把图片内容编码为 data URI，供模板直接引用。
+func imageURL(data []byte) template.URL {
 	return template.URL("data:" + http.DetectContentType(data) + ";base64," + base64.StdEncoding.EncodeToString(data))
 }
 
-func (c Card) AvatarURL() template.URL  { return Image(c.Avatar) }
-func (c Card) ArtworkURL() template.URL { return Image(c.Artwork) }
+// AvatarURL 供模板引用头像。
+func (c Card) AvatarURL() template.URL { return imageURL(c.Avatar) }
 
-func (c Calendar) BackgroundURL() template.URL { return Image(c.Background) }
+// ArtworkURL 供模板引用背景。
+func (c Card) ArtworkURL() template.URL { return imageURL(c.Artwork) }
 
-// Render 渲染签到卡。
+// Render 渲染签到卡，没有配置渲染服务时返回错误。
 func (c Card) Render(ctx context.Context) ([]byte, error) {
 	return draw(ctx, "card.html", c, render.Options{ViewportWidth: 960, ViewportHeight: 540, DeviceScaleFactor: 1.5})
 }
 
-// Render 渲染日历。
-func (c Calendar) Render(ctx context.Context) ([]byte, error) {
-	return draw(ctx, "calendar.html", c, render.Options{ViewportWidth: 1600, ViewportHeight: 900})
+// Text 返回与卡片内容对应的文字版。
+func (c Card) Text() string {
+	lines := []string{c.Title + " · " + c.Date, c.Greeting}
+	if c.Event != "" {
+		lines = append(lines, c.Event)
+	}
+	gain := "好感度 " + c.Affection
+	if c.Boost != "" {
+		gain += "（" + c.Boost + " 加持）"
+	}
+	if c.Coins != "" {
+		gain = fmt.Sprintf("金币 %s（余额 %s），", c.Coins, c.Balance) + gain
+	}
+	return strings.Join(append(lines, gain,
+		fmt.Sprintf("连续 %d 天，累计 %d 天", c.Streak, c.Total),
+		fmt.Sprintf("好感度 %s · %s，%s", c.Value, c.Level, c.Next),
+		"下一成就："+c.Milestone,
+		c.Note), "\n")
 }
 
+// draw 用 Chromium 渲染 page，输出 JPEG。
 func draw(ctx context.Context, page string, data any, options render.Options) ([]byte, error) {
 	options.ViewportOnly, options.Format = true, render.JPEG
 	result, err := render.Image(ctx, render.Request{

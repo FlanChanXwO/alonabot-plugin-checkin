@@ -2,7 +2,7 @@ package reward
 
 import "testing"
 
-var defaults = Rules{CoinMin: 50, CoinMax: 100, LevelPercent: 5, StepDays: 7, StreakCoins: 10, StreakCoinsMax: 50, StreakAffection: 10, StreakAffLimit: 50}
+var defaults = Rules{CoinMin: 50, CoinMax: 100, LevelPercent: 5, StepDays: 7, StreakCoins: 10, StreakCoinsMax: 50, StreakAffection: 10, StreakAffectionMax: 50}
 
 func TestApply(t *testing.T) {
 	base := Reward{Coins: 73, Affection: 80}

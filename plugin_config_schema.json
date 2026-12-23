@@ -1,13 +1,14 @@
 {
   "bot_name": {
     "type": "string",
-    "description": "Name that signs the card",
+    "description": "卡片署名",
     "default": "neko",
     "profile": true
   },
   "background_mode": {
     "type": "string",
-    "description": "Card background",
+    "description": "卡片背景来源",
+    "hint": "pixiv 需要安装画境拾珍插件，custom 使用自定义图片，none 只用主题自带画框",
     "default": "pixiv",
     "options": [
       "pixiv",
@@ -18,19 +19,22 @@
   },
   "background_tags": {
     "type": "list",
-    "description": "Tags for online backgrounds",
+    "description": "在线背景关键词",
+    "hint": "每行随机选一个尝试，都没有结果时随机取图。同一行用空格分隔的关键词需同时匹配",
     "default": [],
     "profile": true
   },
   "custom_background": {
     "type": "string",
-    "description": "Custom background path or HTTPS URL",
+    "description": "自定义背景",
+    "hint": "Core 所在机器上的图片绝对路径，或 HTTPS 图片地址",
     "default": "",
     "profile": true
   },
   "greeting_mode": {
     "type": "string",
-    "description": "Greeting source",
+    "description": "问候来源",
+    "hint": "hitokoto 使用一言，获取失败时改用本地文案",
     "default": "hitokoto",
     "options": [
       "hitokoto",
@@ -40,7 +44,8 @@
   },
   "hitokoto_categories": {
     "type": "list",
-    "description": "Hitokoto categories",
+    "description": "一言类型",
+    "hint": "不选则从全部类型随机",
     "default": [],
     "options": [
       "动画",
@@ -60,63 +65,66 @@
   },
   "show_avatar": {
     "type": "bool",
-    "description": "Show QQ avatars",
+    "description": "显示头像",
+    "hint": "仅 QQ 平台可用，其他平台显示昵称首字",
     "default": true,
     "profile": true
   },
   "wallet_enabled": {
     "type": "bool",
-    "description": "Use the wallet when it is installed",
+    "description": "使用钱包",
+    "hint": "关闭后签到不发金币，商店不可用",
     "default": true
   },
   "coin_min": {
     "type": "int",
-    "description": "Lowest base coins",
+    "description": "基础金币下限",
     "default": 50
   },
   "coin_max": {
     "type": "int",
-    "description": "Highest base coins",
+    "description": "基础金币上限",
     "default": 100
   },
   "level_bonus_percent": {
     "type": "int",
-    "description": "Coin bonus per relationship level",
+    "description": "每级好感度的金币加成（%）",
+    "hint": "熟悉、亲近、信赖、挚友依次为 1 至 4 级",
     "default": 5
   },
   "streak_step_days": {
     "type": "int",
-    "description": "Days per streak step",
+    "description": "连签加成间隔天数",
     "default": 7
   },
   "streak_coin_bonus": {
     "type": "int",
-    "description": "Coins added per step",
+    "description": "每次间隔增加的金币",
     "default": 10
   },
   "streak_coin_bonus_max": {
     "type": "int",
-    "description": "Highest streak coin bonus",
+    "description": "连签金币加成上限",
     "default": 50
   },
   "streak_affection_bonus": {
     "type": "float",
-    "description": "Affection added per step",
+    "description": "每次间隔增加的好感度",
     "default": 0.1
   },
   "streak_affection_bonus_max": {
     "type": "float",
-    "description": "Highest streak affection bonus",
+    "description": "连签好感度加成上限",
     "default": 0.5
   },
   "theme_price": {
     "type": "int",
-    "description": "Price of a theme",
+    "description": "主题价格",
     "default": 1500
   },
   "background_refresh_price": {
     "type": "int",
-    "description": "Price of a new background",
+    "description": "刷新背景价格",
     "default": 100
   }
 }

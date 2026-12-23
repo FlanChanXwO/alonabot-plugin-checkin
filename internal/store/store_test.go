@@ -10,11 +10,27 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
-
-	"github.com/shitianyaa/alonabot-plugin-checkin/internal/reward"
 )
 
-var rules = reward.Rules{CoinMin: 50, CoinMax: 100, StepDays: 7}
+// settle 模拟功能包传入的结算规则，每次签到产生 50 枚待发放金币。
+func settle(at time.Time) func(User) (User, Record) {
+	return func(u User) (User, Record) {
+		u.Name, u.LastDate = u.ID, at.Format(time.DateOnly)
+		u.Total++
+		return u, Record{User: u.ID, Date: u.LastDate, Coins: 50, Pending: true, Total: u.Total}
+	}
+}
+
+// checkIn 在 12 月 n 日的中午签到。
+func checkIn(t *testing.T, s Store, user, session string, n int) (User, bool) {
+	t.Helper()
+	at := noon(n)
+	u, _, created, err := s.CheckIn(t.Context(), Visit{User: user, Name: user, Session: session, At: at}, settle(at))
+	if err != nil {
+		t.Error(err)
+	}
+	return u, created
+}
 
 func open(t *testing.T) Store {
 	t.Helper()
@@ -30,58 +46,38 @@ func open(t *testing.T) Store {
 	return s
 }
 
-func day(n int) time.Time { return time.Date(2026, 12, n, 12, 0, 0, 0, time.UTC) }
+func noon(n int) time.Time { return time.Date(2026, 12, n, 12, 0, 0, 0, time.UTC) }
 
-// 不同群同时签到只结算一次，跨天延续连签，断签后重新计算。
+// 不同群同时签到只结算一次，结算结果和待发放金币都能读回。
 func TestCheckInOncePerDay(t *testing.T) {
-	s := open(t)
+	s, ctx := open(t), t.Context()
 	var group sync.WaitGroup
-	var mu sync.Mutex
-	settled := 0
+	var settled atomic.Int64
 	for _, session := range []string{"a", "b", "c", "d", "e", "f"} {
 		group.Go(func() {
-			_, _, created, err := s.CheckIn(t.Context(), "qq:1", "one", session, day(1), true, rules)
-			if err != nil {
-				t.Error(err)
-			}
-			if created {
-				mu.Lock()
-				settled++
-				mu.Unlock()
+			if _, created := checkIn(t, s, "qq:1", session, 1); created {
+				settled.Add(1)
 			}
 		})
 	}
 	group.Wait()
-	if settled != 1 {
-		t.Fatalf("settled %d times", settled)
+	if settled.Load() != 1 {
+		t.Fatalf("settled %d times", settled.Load())
 	}
-	var user User
-	for _, tc := range []struct {
-		day                 int
-		streak, best, total int64
-	}{{2, 2, 2, 2}, {3, 3, 3, 3}, {5, 1, 3, 4}} {
-		var err error
-		if user, _, _, err = s.CheckIn(t.Context(), "qq:1", "one", "a", day(tc.day), false, rules); err != nil {
-			t.Fatal(err)
-		}
-		if user.Streak != tc.streak || user.BestStreak != tc.best || user.Total != tc.total {
-			t.Errorf("day %d: %+v", tc.day, user)
-		}
+	user, created := checkIn(t, s, "qq:1", "a", 2)
+	if saved, err := s.User(ctx, "qq:1"); err != nil || !created || saved != user || saved.Total != 2 {
+		t.Fatalf("%+v %+v %v", saved, user, err)
 	}
-	// 只有联动钱包的那一天产生待发放金币，确认后不再出现。
-	pending, err := s.Pending(t.Context(), "")
-	if err != nil || len(pending) != 1 || pending[0].Coins < 50 {
+
+	pending, err := s.Pending(ctx, "")
+	if err != nil || len(pending) != 2 || pending[0].Coins != 50 {
 		t.Fatal(pending, err)
 	}
-	if err := s.Paid(t.Context(), pending[0]); err != nil {
+	if err := s.Paid(ctx, pending[0]); err != nil {
 		t.Fatal(err)
 	}
-	if pending, err = s.Pending(t.Context(), "qq:1"); err != nil || len(pending) != 0 {
+	if pending, err = s.Pending(ctx, "qq:1"); err != nil || len(pending) != 1 || pending[0].Date != "2026-12-02" {
 		t.Fatal(pending, err)
-	}
-	saved, err := s.User(t.Context(), "qq:1")
-	if err != nil || saved != user {
-		t.Fatalf("%+v %+v %v", saved, user, err)
 	}
 }
 
@@ -96,12 +92,14 @@ func TestOrderDeliversOnce(t *testing.T) {
 	if err != nil || again != first {
 		t.Fatal(first, again, err)
 	}
+	delivered := 0
+	extend := func(User) (string, string) { delivered++; return "2026-12-01", "2026-12-03" }
 	for range 2 {
-		if err := s.Complete(ctx, first, GrantBoost("qq:1", "2026-12-01", 3)); err != nil {
+		if err := s.Complete(ctx, first, GrantBoost("qq:1", extend)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if u, err := s.User(ctx, "qq:1"); err != nil || u.BoostFrom != "2026-12-01" || u.BoostUntil != "2026-12-03" {
+	if u, err := s.User(ctx, "qq:1"); err != nil || delivered != 1 || u.BoostFrom != "2026-12-01" || u.BoostUntil != "2026-12-03" {
 		t.Fatal(u, err)
 	}
 	if next, err := s.PlaceOrder(ctx, "qq:1", "boost/3", 900); err != nil || next.Key == first.Key || next.Price != 900 {
@@ -109,49 +107,18 @@ func TestOrderDeliversOnce(t *testing.T) {
 	}
 }
 
-// 当天签到后购买从次日生效，有效期内顺延，过期后重新开始。
-func TestBoostDates(t *testing.T) {
-	s, ctx := open(t), t.Context()
-	if _, _, _, err := s.CheckIn(ctx, "qq:1", "one", "a", day(1), false, rules); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		today       string
-		days        int
-		from, until string
-	}{
-		{"2026-12-01", 1, "2026-12-02", "2026-12-02"},
-		{"2026-12-01", 3, "2026-12-02", "2026-12-05"},
-		{"2026-12-10", 7, "2026-12-10", "2026-12-16"},
-	} {
-		err := s.transact(ctx, func(tx *sql.Tx) error { return GrantBoost("qq:1", tc.today, tc.days)(ctx, tx) })
-		if err != nil {
-			t.Fatal(err)
-		}
-		if u, err := s.User(ctx, "qq:1"); err != nil || u.BoostFrom != tc.from || u.BoostUntil != tc.until {
-			t.Fatalf("%+v: %+v %v", tc, u, err)
-		}
-	}
-}
-
 // 同一天可以进入多个会话的排行，天数和连签只计在本会话签到的日期。
 func TestRankingsPerSession(t *testing.T) {
 	s, ctx := open(t), t.Context()
-	checkIn := func(user, session string, n int) {
-		t.Helper()
-		if _, _, _, err := s.CheckIn(ctx, user, user, session, day(n), false, rules); err != nil {
-			t.Fatal(err)
-		}
-	}
 	// one 每天先在 a 签到，two 只在 b 签到。
 	for n := 1; n <= 5; n++ {
-		checkIn("one", "a", n)
+		checkIn(t, s, "one", "a", n)
 		if n == 2 || n >= 4 {
-			checkIn("one", "b", n)
-			checkIn("one", "b", n)
+			checkIn(t, s, "one", "b", n)
+			checkIn(t, s, "one", "b", n)
 		}
 		if n == 3 || n == 5 {
-			checkIn("two", "b", n)
+			checkIn(t, s, "two", "b", n)
 		}
 	}
 
@@ -163,7 +130,7 @@ func TestRankingsPerSession(t *testing.T) {
 	}
 	today := "2026-12-05"
 	ranks, err := s.Today(ctx, "b", today)
-	check("today", ranks, err, Rank{"one", "one", day(5).UnixMilli()}, Rank{"two", "two", day(5).UnixMilli()})
+	check("today", ranks, err, Rank{"one", "one", noon(5).UnixMilli()}, Rank{"two", "two", noon(5).UnixMilli()})
 	ranks, err = s.Totals(ctx, "a", "")
 	check("total a", ranks, err, Rank{"one", "one", 5})
 	ranks, err = s.Totals(ctx, "b", "2026-12")

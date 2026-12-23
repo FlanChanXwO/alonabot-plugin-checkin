@@ -5,7 +5,7 @@
   <link rel="icon" href="data:,"><!-- 不请求 favicon.ico，它的 404 偶尔会被渲染服务当作失败。 -->
   <title>{{.Title}}</title>
   <link rel="stylesheet" href="{{if .Theme.Seasonal}}season{{else}}default{{end}}.css">
-  {{if .Theme.Seasonal}}<link rel="stylesheet" href="{{.Theme.ID}}.css">{{end}}
+  {{if .Theme.Styled}}<link rel="stylesheet" href="{{.Theme.ID}}.css">{{end}}
 </head>
 <body>
   <main class="stage">

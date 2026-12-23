@@ -6,11 +6,12 @@ import (
 	"math/rand/v2"
 )
 
-// Fortune 是一天的运势。
+// Fortune 是一天的运势，Good 和 Bad 是适合与不适合做的事。
 type Fortune struct {
 	Level, Good, Bad, Comment string
 }
 
+// levels 是全部运势，weight 是相对概率。
 var levels = []struct {
 	name    string
 	weight  int
@@ -24,6 +25,7 @@ var levels = []struct {
 	{"凶", 5, "今天慢一点就好，睡一觉霉运就走了。"},
 }
 
+// good 和 bad 是宜忌的候选。增减候选会改变所有人当天的结果。
 var good = []string{
 	"整理房间", "早点休息", "尝试新店", "给朋友发消息", "散步", "读几页书", "听老歌", "喝热饮", "写日记", "收藏好图",
 	"学点新东西", "晒太阳", "抽卡", "认真吃早餐", "清理待办", "拍张照片",
