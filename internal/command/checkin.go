@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -186,18 +188,50 @@ func (h *Handler) background(c chat, s store.Store, r store.Record, links link.L
 			return data, &ref
 		}
 	}
-	ref, data, err := link.Artwork(c, artwork.Request{Tags: cfg.String("background_tags")})
+	ref, data, err := pickBackground(c, s)
 	if err != nil {
 		slog.Warn("Could not get a background, the card uses the theme frame", "error", err)
 		return nil, nil
 	}
 	if r.Background == nil {
-		r.Background = &ref
+		r.Background = ref
 		if err := s.SaveBackground(c, r); err != nil {
 			slog.Warn("Could not save the background, a resent card may show another one", "error", err)
 		}
 	}
-	return data, &ref
+	return data, ref
+}
+
+// pickBackground 随机排列配置的关键词并逐个尝试，都没有结果时不限关键词再找一次。
+// 会话今天和昨天用过的作品以及 exclude 会被跳过，选中的作品随即被占用。
+func pickBackground(c chat, s store.Store, exclude ...string) (*artwork.Reference, []byte, error) {
+	tags := slices.Clone(c.Config().Strings("background_tags"))
+	rand.Shuffle(len(tags), func(i, j int) { tags[i], tags[j] = tags[j], tags[i] })
+	tags = append(tags, "")
+	day := today()
+	for {
+		used, err := s.UsedBackgrounds(c, c.Session(), day)
+		if err != nil {
+			return nil, nil, err
+		}
+		ref, data, err := link.Artwork(c, artwork.Request{Tags: tags[0], Exclude: append(used, exclude...)})
+		if err != nil {
+			if len(tags) == 1 || c.Err() != nil {
+				return nil, nil, err
+			}
+			slog.Info("No background for a tag, trying the next one", "tag", tags[0], "error", err)
+			tags = tags[1:]
+			continue
+		}
+		// 同时签到的其他用户可能刚占用了同一张，此时重新选。
+		claimed, err := s.ClaimBackground(c, c.Session(), ref.PID, day)
+		if err != nil {
+			return nil, nil, err
+		}
+		if claimed {
+			return &ref, data, nil
+		}
+	}
 }
 
 func customBackground(ctx context.Context, source string) []byte {

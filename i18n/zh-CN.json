@@ -9,7 +9,7 @@
     },
     "background_tags": {
       "description": "在线背景关键词",
-      "hint": "用空格分隔，留空则随机"
+      "hint": "每行随机选一个尝试，都没有结果时随机取图。同一行用空格分隔的关键词需同时匹配"
     },
     "custom_background": {
       "description": "自定义背景",

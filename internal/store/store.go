@@ -38,8 +38,6 @@ CREATE TABLE users (
 CREATE TABLE checkins (
 	user TEXT NOT NULL REFERENCES users (user),
 	date TEXT NOT NULL,
-	session TEXT NOT NULL,
-	created_at INTEGER NOT NULL,
 	coins INTEGER NOT NULL,
 	pending INTEGER NOT NULL,
 	affection INTEGER NOT NULL,
@@ -50,8 +48,20 @@ CREATE TABLE checkins (
 	background TEXT NOT NULL DEFAULT '',
 	PRIMARY KEY (user, date)
 );
-CREATE INDEX checkins_session ON checkins (session, date);
 CREATE INDEX checkins_pending ON checkins (user) WHERE pending;
+CREATE TABLE attendance (
+	session TEXT NOT NULL,
+	user TEXT NOT NULL REFERENCES users (user),
+	date TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (session, user, date)
+);
+CREATE TABLE backgrounds (
+	session TEXT NOT NULL,
+	pid TEXT NOT NULL,
+	date TEXT NOT NULL,
+	PRIMARY KEY (session, pid)
+);
 CREATE TABLE themes (
 	user TEXT NOT NULL,
 	theme TEXT NOT NULL,
@@ -101,7 +111,7 @@ func (u User) Boosted(day string) bool {
 
 // Record 是一次签到的结算结果。
 type Record struct {
-	User, Date, Session      string
+	User, Date               string
 	Coins                    int64
 	Pending                  bool // 金币尚未得到钱包确认。
 	Affection, Streak, Total int64
@@ -141,7 +151,8 @@ func findUser(ctx context.Context, q querier, id string) (User, error) {
 // User 返回用户数据，不会为没有签到过的用户建档。
 func (s Store) User(ctx context.Context, id string) (User, error) { return findUser(ctx, s.DB, id) }
 
-// CheckIn 结算当天的签到。当天已签到时返回原记录和 created=false。
+// CheckIn 结算当天的签到。当天已签到时返回原记录和 created=false，
+// 但仍计入 session 的排行，因此同一天可以进入多个会话的排行。
 // linked 为 true 时金币记为待发放，由调用方向钱包入账后调用 Paid。
 func (s Store) CheckIn(ctx context.Context, id, name, session string, now time.Time, linked bool, rules reward.Rules) (user User, record Record, created bool, err error) {
 	today := now.Format(DateLayout)
@@ -152,8 +163,10 @@ func (s Store) CheckIn(ctx context.Context, id, name, session string, now time.T
 			return err
 		}
 		if user.LastDate == today {
-			record, err = findRecord(ctx, tx, id, today)
-			return err
+			if record, err = findRecord(ctx, tx, id, today); err != nil {
+				return err
+			}
+			return attend(ctx, tx, session, id, now)
 		}
 
 		// 2. 按签到前的关系等级计算奖励。
@@ -168,7 +181,7 @@ func (s Store) CheckIn(ctx context.Context, id, name, session string, now time.T
 		user.Affection += gain.Affection
 		user.LastDate, user.Name = today, name
 		record = Record{
-			User: id, Date: today, Session: session, Coins: gain.Coins, Pending: gain.Coins > 0, Affection: gain.Affection,
+			User: id, Date: today, Coins: gain.Coins, Pending: gain.Coins > 0, Affection: gain.Affection,
 			Streak: user.Streak, Total: user.Total, Boosted: boosted,
 		}
 
@@ -180,18 +193,27 @@ func (s Store) CheckIn(ctx context.Context, id, name, session string, now time.T
 			return err
 		}
 		created = true
-		_, err := tx.ExecContext(ctx, `INSERT INTO checkins (user, date, session, created_at, coins, pending, affection, streak, total, boosted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, today, session, now.UnixMilli(), record.Coins, record.Pending, record.Affection, record.Streak, record.Total, boosted)
-		return err
+		if _, err := tx.ExecContext(ctx, `INSERT INTO checkins (user, date, coins, pending, affection, streak, total, boosted) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, today, record.Coins, record.Pending, record.Affection, record.Streak, record.Total, boosted); err != nil {
+			return err
+		}
+		return attend(ctx, tx, session, id, now)
 	})
 	return user, record, created && err == nil, err
 }
 
-const recordColumns = "user, date, session, coins, pending, affection, streak, total, boosted, greeting, background"
+// attend 记下用户当天在会话中签到过，重复签到保留最早的时间。
+func attend(ctx context.Context, e execer, session, user string, now time.Time) error {
+	_, err := e.ExecContext(ctx, "INSERT INTO attendance (session, user, date, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+		session, user, now.Format(DateLayout), now.UnixMilli())
+	return err
+}
+
+const recordColumns = "user, date, coins, pending, affection, streak, total, boosted, greeting, background"
 
 func scanRecord(scan func(...any) error) (r Record, err error) {
 	var background string
-	if err = scan(&r.User, &r.Date, &r.Session, &r.Coins, &r.Pending, &r.Affection, &r.Streak, &r.Total, &r.Boosted, &r.Greeting, &background); err != nil || background == "" {
+	if err = scan(&r.User, &r.Date, &r.Coins, &r.Pending, &r.Affection, &r.Streak, &r.Total, &r.Boosted, &r.Greeting, &background); err != nil || background == "" {
 		return r, err
 	}
 	return r, json.Unmarshal([]byte(background), &r.Background)
@@ -250,6 +272,29 @@ func saveBackground(ctx context.Context, e execer, r Record) error {
 	return err
 }
 
+// UsedBackgrounds 返回会话在 today 和前一天用过的背景作品 ID。
+func (s Store) UsedBackgrounds(ctx context.Context, session, today string) ([]string, error) {
+	return query(ctx, s.DB, func(scan func(...any) error) (pid string, err error) { return pid, scan(&pid) },
+		"SELECT pid FROM backgrounds WHERE session = ? AND date >= ?", session, AddDays(today, -1))
+}
+
+// ClaimBackground 占用一张背景，会话在 today 或前一天已经用过时返回 false。
+func (s Store) ClaimBackground(ctx context.Context, session, pid, today string) (bool, error) {
+	result, err := s.DB.ExecContext(ctx, `INSERT INTO backgrounds (session, pid, date) VALUES (?, ?, ?)
+		ON CONFLICT (session, pid) DO UPDATE SET date = excluded.date WHERE date < ?`, session, pid, today, AddDays(today, -1))
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
+}
+
+// ReleaseBackground 取消占用，用于最终没有采用的背景。
+func (s Store) ReleaseBackground(ctx context.Context, session, pid string) error {
+	_, err := s.DB.ExecContext(ctx, "DELETE FROM backgrounds WHERE session = ? AND pid = ?", session, pid)
+	return err
+}
+
 // SetTitle 佩戴称号。
 func (s Store) SetTitle(ctx context.Context, user, title string) error {
 	return s.set(ctx, "title", user, title)
@@ -284,22 +329,24 @@ type Rank struct {
 
 // Today 按签到先后返回会话当天的签到用户，Value 为毫秒时间戳。
 func (s Store) Today(ctx context.Context, session, today string) ([]Rank, error) {
-	return s.ranks(ctx, "SELECT c.user, u.name, c.created_at FROM checkins c JOIN users u USING (user) WHERE c.session = ? AND c.date = ? ORDER BY c.created_at, c.user", session, today)
+	return s.ranks(ctx, "SELECT user, name, created_at FROM attendance JOIN users USING (user) WHERE session = ? AND date = ? ORDER BY created_at, user", session, today)
 }
 
-// Monthly 返回会话当月的签到天数排行。
-func (s Store) Monthly(ctx context.Context, session, month string) ([]Rank, error) {
-	return s.ranks(ctx, "SELECT c.user, u.name, COUNT(*) AS days FROM checkins c JOIN users u USING (user) WHERE c.session = ? AND c.date LIKE ? || '-%' GROUP BY c.user ORDER BY days DESC, MAX(c.created_at)", session, month)
+// Totals 返回会话中的签到天数排行，month 为 "2006-01" 格式，空值统计全部日期。
+func (s Store) Totals(ctx context.Context, session, month string) ([]Rank, error) {
+	return s.ranks(ctx, `SELECT user, name, COUNT(*) AS days FROM attendance JOIN users USING (user)
+		WHERE session = ? AND date LIKE ? || '%' GROUP BY user ORDER BY days DESC, MIN(created_at), user`, session, month)
 }
 
-// Streaks 返回在会话中签到过的用户的连签排行，已中断的不计。
+// Streaks 返回会话中的连签排行，只计在这个会话签到的日期，已中断的不计。
 func (s Store) Streaks(ctx context.Context, session, today string) ([]Rank, error) {
-	return s.ranks(ctx, "SELECT user, name, streak FROM users WHERE last_date >= ? AND user IN (SELECT user FROM checkins WHERE session = ?) ORDER BY streak DESC, user", AddDays(today, -1), session)
-}
-
-// Totals 返回在会话中签到过的用户的累计天数排行。
-func (s Store) Totals(ctx context.Context, session string) ([]Rank, error) {
-	return s.ranks(ctx, "SELECT user, name, total FROM users WHERE user IN (SELECT user FROM checkins WHERE session = ?) ORDER BY total DESC, user", session)
+	// 按日期倒序编号后，连续日期与编号之和相同，据此分段。
+	return s.ranks(ctx, `WITH runs AS (
+			SELECT user, date, created_at, julianday(date) + ROW_NUMBER() OVER (PARTITION BY user ORDER BY date DESC) AS run
+			FROM attendance WHERE session = ?
+		)
+		SELECT user, name, COUNT(*) AS days FROM runs JOIN users USING (user)
+		GROUP BY user, run HAVING MAX(date) >= ? ORDER BY days DESC, MIN(created_at), user`, session, AddDays(today, -1))
 }
 
 func (s Store) ranks(ctx context.Context, text string, args ...any) ([]Rank, error) {

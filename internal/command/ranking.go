@@ -29,11 +29,11 @@ func (h *Handler) ranking(c *sdk.CommandContext, a rankingArgs) error {
 		value = func(v int64) string { return time.UnixMilli(v).In(beijing).Format(time.TimeOnly) }
 		ranks, err = s.Today(c, c.Session(), day)
 	case "月榜":
-		ranks, err = s.Monthly(c, c.Session(), day[:len(monthLayout)])
+		ranks, err = s.Totals(c, c.Session(), day[:len(monthLayout)])
 	case "连签":
 		ranks, err = s.Streaks(c, c.Session(), day)
 	case "累计":
-		ranks, err = s.Totals(c, c.Session())
+		ranks, err = s.Totals(c, c.Session(), "")
 	default:
 		return c.Reply("可选排行：今日、月榜、连签、累计。")
 	}

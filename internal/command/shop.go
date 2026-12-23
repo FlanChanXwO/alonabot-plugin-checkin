@@ -10,7 +10,6 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/shitianyaa/alonabot-plugin-pixiv/artwork"
 	"github.com/shitianyaa/alonabot-plugin-wallet/wallet"
 
 	"github.com/shitianyaa/alonabot-plugin-checkin/internal/card"
@@ -218,18 +217,18 @@ func (h *Handler) refresh(c *sdk.CommandContext) error {
 
 // replaceBackground 找到新图后才扣款，没有钱包时免费。
 func (h *Handler) replaceBackground(c chat, s store.Store, u store.User, r store.Record, links link.Links) error {
-	request := artwork.Request{Tags: c.Config().String("background_tags")}
+	var current []string
 	if r.Background != nil {
-		request.Exclude = []string{r.Background.PID}
+		current = append(current, r.Background.PID)
 	}
-	ref, data, err := link.Artwork(c, request)
+	ref, data, err := pickBackground(c, s, current...)
 	if err != nil {
 		if e, ok := errors.AsType[*errcode.Error](err); ok && e.Code == errcode.NotFound {
 			return notice("没有找到新的背景，未扣费。")
 		}
 		return err
 	}
-	r.Background = &ref
+	r.Background = ref
 	paid := ""
 	if links.Wallet && h.refreshPrice > 0 {
 		paid, err = buy(c, s, u.ID, "background", "刷新签到背景", h.refreshPrice, store.GrantBackground(r))
@@ -237,6 +236,9 @@ func (h *Handler) replaceBackground(c chat, s store.Store, u store.User, r store
 		err = s.SaveBackground(c, r)
 	}
 	if err != nil {
+		if e := s.ReleaseBackground(c, c.Session(), ref.PID); e != nil {
+			slog.Warn("Could not release an unused background", "error", e)
+		}
 		return err
 	}
 	return h.sendCard(c, s, u, r, links, data, "已更换背景。"+paid)

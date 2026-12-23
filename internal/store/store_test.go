@@ -3,7 +3,9 @@ package store
 import (
 	"database/sql"
 	"path/filepath"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -128,6 +130,84 @@ func TestBoostDates(t *testing.T) {
 		}
 		if u, err := s.User(ctx, "qq:1"); err != nil || u.BoostFrom != tc.from || u.BoostUntil != tc.until {
 			t.Fatalf("%+v: %+v %v", tc, u, err)
+		}
+	}
+}
+
+// 同一天可以进入多个会话的排行，天数和连签只计在本会话签到的日期。
+func TestRankingsPerSession(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	checkIn := func(user, session string, n int) {
+		t.Helper()
+		if _, _, _, err := s.CheckIn(ctx, user, user, session, day(n), false, rules); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// one 每天先在 a 签到，two 只在 b 签到。
+	for n := 1; n <= 5; n++ {
+		checkIn("one", "a", n)
+		if n == 2 || n >= 4 {
+			checkIn("one", "b", n)
+			checkIn("one", "b", n)
+		}
+		if n == 3 || n == 5 {
+			checkIn("two", "b", n)
+		}
+	}
+
+	check := func(name string, ranks []Rank, err error, want ...Rank) {
+		t.Helper()
+		if err != nil || !slices.Equal(ranks, want) {
+			t.Errorf("%s: got %v %v, want %v", name, ranks, err, want)
+		}
+	}
+	today := "2026-12-05"
+	ranks, err := s.Today(ctx, "b", today)
+	check("today", ranks, err, Rank{"one", "one", day(5).UnixMilli()}, Rank{"two", "two", day(5).UnixMilli()})
+	ranks, err = s.Totals(ctx, "a", "")
+	check("total a", ranks, err, Rank{"one", "one", 5})
+	ranks, err = s.Totals(ctx, "b", "2026-12")
+	check("month b", ranks, err, Rank{"one", "one", 3}, Rank{"two", "two", 2})
+	ranks, err = s.Totals(ctx, "b", "2026-11")
+	check("last month", ranks, err)
+	ranks, err = s.Streaks(ctx, "b", today)
+	check("streak b", ranks, err, Rank{"one", "one", 2}, Rank{"two", "two", 1})
+	ranks, err = s.Streaks(ctx, "b", "2026-12-06")
+	check("streak kept until the next day", ranks, err, Rank{"one", "one", 2}, Rank{"two", "two", 1})
+	ranks, err = s.Streaks(ctx, "b", "2026-12-07")
+	check("streak broken", ranks, err)
+}
+
+// 背景在会话内两天不重复，并发时只有一方能占用。
+func TestClaimBackground(t *testing.T) {
+	s, ctx := open(t), t.Context()
+	var group sync.WaitGroup
+	var claimed atomic.Int64
+	for range 8 {
+		group.Go(func() {
+			ok, err := s.ClaimBackground(ctx, "a", "9", "2026-12-01")
+			if err != nil {
+				t.Error(err)
+			}
+			if ok {
+				claimed.Add(1)
+			}
+		})
+	}
+	group.Wait()
+	if claimed.Load() != 1 {
+		t.Fatalf("claimed %d times", claimed.Load())
+	}
+	for _, tc := range []struct {
+		session, today string
+		want           bool
+	}{{"a", "2026-12-02", false}, {"b", "2026-12-02", true}, {"a", "2026-12-03", true}, {"a", "2026-12-04", false}} {
+		used, err := s.UsedBackgrounds(ctx, tc.session, tc.today)
+		if err != nil || slices.Contains(used, "9") == tc.want {
+			t.Errorf("%+v: used %v %v", tc, used, err)
+		}
+		if ok, err := s.ClaimBackground(ctx, tc.session, "9", tc.today); err != nil || ok != tc.want {
+			t.Errorf("%+v: %v %v", tc, ok, err)
 		}
 	}
 }

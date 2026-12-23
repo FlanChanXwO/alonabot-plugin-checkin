@@ -17,9 +17,9 @@
     "profile": true
   },
   "background_tags": {
-    "type": "string",
+    "type": "list",
     "description": "Tags for online backgrounds",
-    "default": "",
+    "default": [],
     "profile": true
   },
   "custom_background": {
