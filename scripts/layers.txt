@@ -1,0 +1,21 @@
+# 每行是“包: 允许引用的内部包”，没有列出的包不受限制。
+
+# 规则、数据和工具，不认识任何功能
+internal/day:
+internal/reward:
+internal/greeting:
+internal/card:
+internal/chat:
+internal/webimage:
+internal/link:
+internal/coin: internal/link
+internal/store: internal/day
+internal/background: internal/day internal/link internal/store internal/webimage
+
+# 功能包。只有 shop 能引用另一个功能，用来在更换背景后重发签到卡
+internal/fortune: internal/day
+internal/ranking: internal/day internal/store
+internal/calendar: internal/background internal/card internal/chat internal/day internal/store
+internal/profile: internal/card internal/coin internal/day internal/reward internal/store
+internal/checkin: internal/background internal/card internal/chat internal/coin internal/day internal/fortune internal/greeting internal/reward internal/store internal/webimage
+internal/shop: internal/background internal/card internal/chat internal/checkin internal/coin internal/day internal/reward internal/store

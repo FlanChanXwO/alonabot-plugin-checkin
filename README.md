@@ -76,14 +76,13 @@ AlonaBot 每日签到插件，带签到卡、好感度、连签奖励、今日�
 
 在线背景的分级、屏蔽词、AI 和漫画过滤由画境拾珍在当前会话的设置决定。
 
-## 本地开发
+## 参与开发
 
 ```sh
-go test ./...
-alonabot check
-alonabot build
+sh scripts/setup.sh
+sh scripts/dev.sh
 ```
 
-发布时更新 `plugin.yaml` 的版本号和 [更新日志](CHANGELOG.md)，再推送同名标签（如 `v0.1.0`）。
+代码结构、新增功能的步骤和发布方法见[文档](docs/README.md)，提交前请看[参与开发](CONTRIBUTING.md)。
 
 签到卡使用[霞鹜文楷](https://github.com/lxgw/LxgwWenKai-Lite)，许可证见 [OFL.txt](internal/card/assets/OFL.txt)。
