@@ -3,7 +3,7 @@ module github.com/shitianyaa/alonabot-plugin-checkin
 go 1.27.1
 
 require (
-	github.com/AlonaBot/AlonaBot v0.6.2-0.20261223000639-8baa643ae37b
+	github.com/AlonaBot/AlonaBot v0.6.2-0.20261223234750-11ae9a3ad013
 	github.com/shitianyaa/alonabot-plugin-pixiv v0.0.0
 	github.com/shitianyaa/alonabot-plugin-wallet v0.0.0
 )
