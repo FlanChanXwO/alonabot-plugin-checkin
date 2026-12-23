@@ -1,0 +1,7 @@
+id: alonabot-plugin-checkin
+name: 签到
+author: Sham1k0
+description: 每日签到卡片，带好感度、连签奖励、今日运势、成就称号、日历、排行和主题商店。
+version: 0.1.0
+source: github.com/shitianyaa/alonabot-plugin-checkin
+role: plugin

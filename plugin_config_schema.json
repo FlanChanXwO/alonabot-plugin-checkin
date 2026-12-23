@@ -1,0 +1,122 @@
+{
+  "bot_name": {
+    "type": "string",
+    "description": "Name that signs the card",
+    "default": "neko",
+    "profile": true
+  },
+  "background_mode": {
+    "type": "string",
+    "description": "Card background",
+    "default": "pixiv",
+    "options": [
+      "pixiv",
+      "custom",
+      "none"
+    ],
+    "profile": true
+  },
+  "background_tags": {
+    "type": "string",
+    "description": "Tags for online backgrounds",
+    "default": "",
+    "profile": true
+  },
+  "custom_background": {
+    "type": "string",
+    "description": "Custom background path or HTTPS URL",
+    "default": "",
+    "profile": true
+  },
+  "greeting_mode": {
+    "type": "string",
+    "description": "Greeting source",
+    "default": "hitokoto",
+    "options": [
+      "hitokoto",
+      "local"
+    ],
+    "profile": true
+  },
+  "hitokoto_categories": {
+    "type": "list",
+    "description": "Hitokoto categories",
+    "default": [],
+    "options": [
+      "动画",
+      "漫画",
+      "游戏",
+      "文学",
+      "原创",
+      "网络",
+      "其他",
+      "影视",
+      "诗词",
+      "网易云",
+      "哲学",
+      "抖机灵"
+    ],
+    "profile": true
+  },
+  "show_avatar": {
+    "type": "bool",
+    "description": "Show QQ avatars",
+    "default": true,
+    "profile": true
+  },
+  "wallet_enabled": {
+    "type": "bool",
+    "description": "Use the wallet when it is installed",
+    "default": true
+  },
+  "coin_min": {
+    "type": "int",
+    "description": "Lowest base coins",
+    "default": 50
+  },
+  "coin_max": {
+    "type": "int",
+    "description": "Highest base coins",
+    "default": 100
+  },
+  "level_bonus_percent": {
+    "type": "int",
+    "description": "Coin bonus per relationship level",
+    "default": 5
+  },
+  "streak_step_days": {
+    "type": "int",
+    "description": "Days per streak step",
+    "default": 7
+  },
+  "streak_coin_bonus": {
+    "type": "int",
+    "description": "Coins added per step",
+    "default": 10
+  },
+  "streak_coin_bonus_max": {
+    "type": "int",
+    "description": "Highest streak coin bonus",
+    "default": 50
+  },
+  "streak_affection_bonus": {
+    "type": "float",
+    "description": "Affection added per step",
+    "default": 0.1
+  },
+  "streak_affection_bonus_max": {
+    "type": "float",
+    "description": "Highest streak affection bonus",
+    "default": 0.5
+  },
+  "theme_price": {
+    "type": "int",
+    "description": "Price of a theme",
+    "default": 1500
+  },
+  "background_refresh_price": {
+    "type": "int",
+    "description": "Price of a new background",
+    "default": 100
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "config": {
+    "bot_name": {
+      "description": "卡片署名"
+    },
+    "background_mode": {
+      "description": "卡片背景来源",
+      "hint": "pixiv 需要安装画境拾珍插件，custom 使用自定义图片，none 只用主题自带画框"
+    },
+    "background_tags": {
+      "description": "在线背景关键词",
+      "hint": "用空格分隔，留空则随机"
+    },
+    "custom_background": {
+      "description": "自定义背景",
+      "hint": "Core 所在机器上的图片绝对路径，或 HTTPS 图片地址"
+    },
+    "greeting_mode": {
+      "description": "问候来源",
+      "hint": "hitokoto 使用一言，获取失败时改用本地文案"
+    },
+    "hitokoto_categories": {
+      "description": "一言类型",
+      "hint": "不选则从全部类型随机"
+    },
+    "show_avatar": {
+      "description": "显示头像",
+      "hint": "仅 QQ 平台可用，其他平台显示昵称首字"
+    },
+    "wallet_enabled": {
+      "description": "使用钱包",
+      "hint": "关闭后签到不发金币，商店不可用"
+    },
+    "coin_min": {
+      "description": "基础金币下限"
+    },
+    "coin_max": {
+      "description": "基础金币上限"
+    },
+    "level_bonus_percent": {
+      "description": "每级好感度的金币加成（%）",
+      "hint": "熟悉、亲近、信赖、挚友依次为 1 至 4 级"
+    },
+    "streak_step_days": {
+      "description": "连签加成间隔天数"
+    },
+    "streak_coin_bonus": {
+      "description": "每次间隔增加的金币"
+    },
+    "streak_coin_bonus_max": {
+      "description": "连签金币加成上限"
+    },
+    "streak_affection_bonus": {
+      "description": "每次间隔增加的好感度"
+    },
+    "streak_affection_bonus_max": {
+      "description": "连签好感度加成上限"
+    },
+    "theme_price": {
+      "description": "主题价格"
+    },
+    "background_refresh_price": {
+      "description": "刷新背景价格"
+    }
+  }
+}

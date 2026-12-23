@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,"><!-- 不请求 favicon.ico，它的 404 偶尔会被渲染服务当作失败。 -->
+  <title>{{.Title}}</title>
+  <link rel="stylesheet" href="{{if .Theme.Seasonal}}season{{else}}default{{end}}.css">
+  {{if .Theme.Seasonal}}<link rel="stylesheet" href="{{.Theme.ID}}.css">{{end}}
+</head>
+<body>
+  <main class="stage">
+    <article class="{{if .Theme.Seasonal}}season-card{{else}}paper-sheet{{end}} checkin-card">
+      <section class="{{if .Theme.Seasonal}}season-info{{else}}information-column{{end}}">
+        {{if .Theme.Seasonal}}{{.Theme.Drawing}}{{end}}
+        <header class="card-header">
+          <div class="heading-copy">
+            <p class="date-label">{{.Date}}</p>
+            {{if .Theme.Seasonal}}
+            <div class="title-lockup">
+              <span class="season-kicker"><span class="season-code">{{.Theme.Code}}</span>{{.Theme.Kicker}}</span>
+              <h1>{{.Title}}</h1>
+            </div>
+            {{else}}<h1>{{.Title}}</h1>{{end}}
+          </div>
+          {{with .Badge}}<div class="badges"><span class="badge">{{.}}</span></div>{{end}}
+        </header>
+
+        <section class="identity">
+          <div class="avatar">{{if .Avatar}}<img src="{{.AvatarURL}}" alt="">{{else}}{{.Initial}}{{end}}</div>
+          <div class="identity-copy">
+            <strong>{{.Name}}</strong>
+            {{with .UserTitle}}<span>{{.}}</span>{{end}}
+          </div>
+          {{if .Theme.Seasonal}}<span class="identity-seal">{{.Theme.Seal}} · {{.Total}}日</span>{{end}}
+        </section>
+
+        <section class="greeting">
+          {{with .Event}}<p class="event-label">{{.}}</p>{{end}}
+          <blockquote>{{.Greeting}}</blockquote>
+          {{with .Note}}<p class="secondary-note">{{.}}</p>{{end}}
+          <p class="signature">— {{.Signature}}</p>
+        </section>
+
+        <section class="rewards">
+          {{if .Coins}}<div class="reward-item"><span>金币</span><strong>{{.Coins}}</strong></div>
+          {{else}}<div class="reward-item"><span>今日运势</span><strong>{{.Fortune}}</strong></div>{{end}}
+          <div class="reward-item"><span>好感度</span><strong>{{.Affection}}{{with .Boost}}<small> {{.}}</small>{{end}}</strong></div>
+          <div class="reward-item"><span>连续签到</span><strong>{{.Streak}}<small> 天</small></strong></div>
+        </section>
+
+        <section class="account-summary">
+          <div><span>累计签到</span><strong>{{.Total}} 天</strong></div>
+          {{if .Coins}}<div><span>金币余额</span><strong>{{.Balance}}</strong></div>
+          {{else}}<div><span>最长连签</span><strong>{{.BestStreak}} 天</strong></div>{{end}}
+        </section>
+
+        <section class="affection-progress">
+          <div class="progress-copy">
+            <span>好感度 {{.Value}} · {{.Level}}</span>
+            <strong>{{.Next}}</strong>
+          </div>
+          <div class="progress-track"><i style="width: {{.Progress}}%"></i></div>
+          <div class="milestone-line"><span>下一成就</span><strong>{{.Milestone}}</strong></div>
+        </section>
+      </section>
+
+      <aside class="artwork-column">
+        <div class="artwork-frame">
+          {{if .Artwork}}
+          <img src="{{.ArtworkURL}}" alt="">
+          {{if .Theme.Seasonal}}<div class="artwork-wash"></div>{{end}}
+          {{else}}
+          <div class="artwork-placeholder"><span>{{.Theme.Placeholder}}</span><i></i><small>待一幅新画入卷</small></div>
+          {{end}}
+        </div>
+        <footer class="artwork-credit">{{.Credit}}</footer>
+      </aside>
+    </article>
+  </main>
+</body>
+</html>
