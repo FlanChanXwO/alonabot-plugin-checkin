@@ -1,11 +1,11 @@
-github.com/AlonaBot/AlonaBot v0.6.2-0.20261223234750-11ae9a3ad013 h1:g0TwPqzg9deVx1kKgxFVwBJtK4F2e7ALwyqiPoV3nMs=
-github.com/AlonaBot/AlonaBot v0.6.2-0.20261223234750-11ae9a3ad013/go.mod h1:BKpZiJdZM/VtJxTgZST/YC1fW7iIcInFhhA2bB7lcNA=
+github.com/AlonaBot/AlonaBot v0.6.2-0.20261224003155-a3a99d36abf3 h1:57un5PgxZu2mbziqAiQaNyTmxtiwSnLAQ95+gEuS1Ow=
+github.com/AlonaBot/AlonaBot v0.6.2-0.20261224003155-a3a99d36abf3/go.mod h1:BKpZiJdZM/VtJxTgZST/YC1fW7iIcInFhhA2bB7lcNA=
 github.com/AlonaBot/htmlrender v0.2.0 h1:A59reoM1WqWnp7hD6RHgDfrCA0rEP2lDWFmfnxj5d/4=
 github.com/AlonaBot/htmlrender v0.2.0/go.mod h1:XJDp9j02hWJgH/LPtyedn/VPCmjPIPZ5FxQcBQ+hix4=
 github.com/FlanChanXwO/alonabot-plugin-pixiv v0.1.1-0.20261223021538-00028ae17871 h1:aSpkSU7wPrF7D/PxJetLHqy47jATd53M990QpkjMHs0=
 github.com/FlanChanXwO/alonabot-plugin-pixiv v0.1.1-0.20261223021538-00028ae17871/go.mod h1:Z4YG5vue5trn5FxLF7q6zFfllWxGdmpINwSEDtmFT0A=
-github.com/FlanChanXwO/alonabot-plugin-wallet v0.0.0-20261223021514-3cd21a88a597 h1:gHeEUHNrUGs63UcAfLTB7+tmdAD6QlPTsy3zuYdKADU=
-github.com/FlanChanXwO/alonabot-plugin-wallet v0.0.0-20261223021514-3cd21a88a597/go.mod h1:FPgVOpTWhV6CORQAVo7uzxCWRKDGDlmrsM79Pxyabaw=
+github.com/FlanChanXwO/alonabot-plugin-wallet v0.0.0-20261224003541-77a692044506 h1:k3jMQJSemHfIIqLCcwj5y2m+z566or6YDVoXX+/2csg=
+github.com/FlanChanXwO/alonabot-plugin-wallet v0.0.0-20261224003541-77a692044506/go.mod h1:maqyn1GrG0OVRneDnJmMw81pw19lPvzo5Xl/vm5A4FE=
 github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAwZ/2OOE=
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=

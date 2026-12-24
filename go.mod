@@ -3,7 +3,7 @@ module github.com/shitianyaa/alonabot-plugin-checkin
 go 1.27.1
 
 require (
-	github.com/AlonaBot/AlonaBot v0.6.2-0.20261223234750-11ae9a3ad013
+	github.com/AlonaBot/AlonaBot v0.6.2-0.20261224003155-a3a99d36abf3
 	github.com/shitianyaa/alonabot-plugin-pixiv v0.0.0
 	github.com/shitianyaa/alonabot-plugin-wallet v0.0.0
 )
@@ -30,5 +30,5 @@ require (
 
 replace (
 	github.com/shitianyaa/alonabot-plugin-pixiv => github.com/FlanChanXwO/alonabot-plugin-pixiv v0.1.1-0.20261223021538-00028ae17871
-	github.com/shitianyaa/alonabot-plugin-wallet => github.com/FlanChanXwO/alonabot-plugin-wallet v0.0.0-20261223021514-3cd21a88a597
+	github.com/shitianyaa/alonabot-plugin-wallet => github.com/FlanChanXwO/alonabot-plugin-wallet v0.0.0-20261224003541-77a692044506
 )
